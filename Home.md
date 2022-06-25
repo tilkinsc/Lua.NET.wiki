@@ -45,3 +45,60 @@ class Program
   }
 }
 ```
+
+## C# and Lua function interop
+
+You will want to pass C# functions into Lua. This is fully supported. The delegate to do so is lua_CFunction `public delegate int lua_CFunction(IntPtr L);` When this function gets called you have the following contract:
+
+1. The return of the passed function must be the amount of returned arguments.
+2. L must not be closed/freed.
+3. A new stack is formed, you will not have access to anything not passed to this function unless you fetch it yourself.
+4. Anything left on the stack that isn't returned will disappear when function returns.
+
+```C#
+	public static int stack_dump(lua_State L)
+	{
+		int i = lua_gettop(L);
+		Console.WriteLine("--------------- Stack Dump ----------------");
+		while (i > 0)
+		{
+			int t = lua_type(L, i);
+			switch (t)
+			{
+				case LUA_TNIL:
+					Console.WriteLine("{0}:(Nil):`{1}`", i, lua_tostring(L, i));
+					break;
+				case LUA_TBOOLEAN:
+					Console.WriteLine("{0}:(Boolean):`{1}`", i, (lua_toboolean(L, i) == 1 ? "true" : "false"));
+					break;
+				case LUA_TLIGHTUSERDATA:
+					Console.WriteLine("{0}:(LUserdata):`0x{1:X}`", i, lua_topointer(L, i).ToInt64());
+					break;
+				case LUA_TNUMBER:
+					Console.WriteLine("{0}:(Number):`{1}`", i, lua_tonumber(L, i));
+					break;
+				case LUA_TSTRING:
+					Console.WriteLine("{0}:(String):`{1}`", i, lua_tostring(L, i));
+					break;
+				case LUA_TTABLE:
+					Console.WriteLine("{0}:(Table):`0x{1:X}`", i, lua_topointer(L, i).ToInt64());
+					break;
+				case LUA_TFUNCTION:
+					Console.WriteLine("{0}:(Function):`0x{1:X}`", i, lua_topointer(L, i).ToInt64());
+					break;
+				case LUA_TUSERDATA:
+					Console.WriteLine("{0}:(Userdata):`0x{1:X}`", i, lua_topointer(L, i).ToInt64());
+					break;
+				case LUA_TTHREAD:
+					Console.WriteLine("{0}:(Thread):`0x{1:X}`", i, lua_topointer(L, i).ToInt64());
+					break;
+				default:
+					Console.WriteLine("{0}:(Object):{1}:`0x{2:X}", i, lua_typename(L, t), lua_topointer(L, i).ToInt64());
+					break;
+			}
+			i--;
+		}
+		Console.WriteLine("----------- Stack Dump Finished -----------");
+		return 0;
+	}
+```
